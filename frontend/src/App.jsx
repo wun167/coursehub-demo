@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import { buildQuery } from "./query.js";
 import Notice from "./components/Notice.jsx";
 import SectionTable from "./components/SectionTable.jsx";
 import EnrollmentList from "./components/EnrollmentList.jsx";
@@ -29,10 +30,12 @@ export default function App() {
       setLoading(true);
       setError("");
       try {
+        // Buổi 7: bộ lọc "còn chỗ" do Backend thực hiện qua query parameter.
+        const sectionsQuery = buildQuery({ available_only: onlyAvailable ? "true" : "" });
         // limit=100 là mức tối đa Backend cho phép; mặc định của /courses chỉ là 10.
         const [courseData, sectionData, enrollmentData] = await Promise.all([
           api("/courses?limit=100", options),
-          api("/sections", options),
+          api(`/sections${sectionsQuery}`, options),
           api(`/students/${encodeURIComponent(studentId)}/enrollments`, options),
         ]);
         if (controller.signal.aborted) return;
@@ -51,7 +54,7 @@ export default function App() {
     }
     loadData();
     return () => controller.abort();
-  }, [studentId, refresh]);
+  }, [studentId, refresh, onlyAvailable]);
 
   function chooseStudent(event) {
     event.preventDefault();
@@ -104,7 +107,6 @@ export default function App() {
     registered: enrollments.some((item) => item.class_section_id === section.class_id),
   })).filter((row) => (
     `${row.class_id} ${row.course_code} ${row.course_name}`.toLowerCase().includes(keyword)
-    && (!onlyAvailable || row.remaining > 0)
     && (!courseFilter || row.course_code === courseFilter)
   ));
   const disabled = loading || busy || Boolean(error);

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from . import schemas
 from .database import engine
 from .schemas import EnrollmentCreate
+from .section_filters import filter_sections
 
 logger = logging.getLogger(__name__)
 
@@ -81,14 +82,21 @@ def get_course(course_code: str) -> dict[str, object]:
 
 # 4. Danh sách lớp học phần (đọc View v_section_summary)
 @app.get("/sections")
-def list_sections(available_only: bool = False) -> list[dict[str, object]]:
+def list_sections(
+    available_only: bool = False,
+    course_code: str | None = None,
+) -> list[dict[str, object]]:
     sql = "SELECT class_id, course_code, capacity, enrolled, remaining FROM v_section_summary"
     if available_only:
         sql += " WHERE remaining > 0"
     sql += " ORDER BY class_id"
     with engine.connect() as connection:
         rows = connection.execute(text(sql)).mappings().all()
-        return [dict(row) for row in rows]
+        return filter_sections(
+            [dict(row) for row in rows],
+            course_code=course_code,
+            available_only=available_only,
+        )
 
 # Bài 2: Chi tiết học phần
 @app.get("/sections/{section_id}", response_model=schemas.SectionDetailOut)
